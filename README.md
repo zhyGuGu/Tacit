@@ -18,6 +18,7 @@
 
 <p align="center">
   <a href="assets/Tacit_Preprint.pdf"><img src="https://img.shields.io/badge/Paper-Preprint%20PDF-C81E2B?style=flat-square&logo=adobeacrobatreader&logoColor=white" height="20" alt="Paper PDF"></a>
+  <a href="assets/Tacit_Preprint.pdf"><img src="https://img.shields.io/badge/arXiv-Coming%20Soon-B31B1B?style=flat-square&logo=arxiv&logoColor=white" height="20" alt="arXiv Coming Soon"></a>
   <a href="#model-zoo"><img src="https://img.shields.io/badge/Weights-Hugging%20Face-C9A96E?style=flat-square&logo=huggingface&logoColor=18181B" height="20" alt="Model Zoo"></a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-18181B?style=flat-square&logo=python&logoColor=white" height="20" alt="Python">
   <img src="https://img.shields.io/badge/PyTorch-2.3%2B-18181B?style=flat-square&logo=pytorch&logoColor=EE4C2C" height="20" alt="PyTorch">
@@ -280,6 +281,8 @@ The multi-document example groups the supplied data. For the strict 656-document
 ---
 
 ## Citation
+
+> **arXiv coming soon** — the full preprint PDF is available directly in this repository ([`Tacit_Preprint.pdf`](assets/Tacit_Preprint.pdf)).
 
 ```bibtex
 @article{gu2026tacit,
