@@ -7,7 +7,9 @@
 <h1>Tacit：面向纯前向文档内化的低保真梯度元学习</h1>
 
 <p align="center">
-  <strong>小红书 (Xiaohongshu)</strong> &nbsp;&middot;&nbsp; <strong>佐治亚理工学院 (Georgia Tech)</strong>
+  <img src="assets/logo_rednote.png" height="20" align="absmiddle" alt="RedNote">&nbsp;<strong>小红书 (Xiaohongshu)</strong>
+  &nbsp;&nbsp;&middot;&nbsp;&nbsp;
+  <img src="assets/logo_gt.png" height="18" align="absmiddle" alt="Georgia Tech">&nbsp;<strong>佐治亚理工学院 (Georgia Tech)</strong>
 </p>
 
 <p align="center">
@@ -76,11 +78,11 @@
 
 所有预训练断点仅保存极轻量的共享 `TacitWriter` 参数（纯 `safetensors` 格式，不含也不修改官方基座模型权重）。
 
-| 权重名称 | 基座模型 | Rank | Writer 体积 (BF16) | 单文档状态 | 60K 峰值显存 | 四面板均分 (F1 / Bind) | 权重路径 |
+| 权重名称 | 基座模型 | Rank | Writer 体积 (BF16) | 单文档状态 | 60K 峰值显存 | 四面板均分 (F1 / Bind) | 权重下载 |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Tacit-Gemma2-2B-r128** | `google/gemma-2-2b-it` | 128 | 322.6 MB | 15.3 MB | 7.8 GiB | **46.10 / 33.33** | `weights/gemma2_2b_r128` *(HF 链接待填)* |
-| **Tacit-Qwen3-8B-r256** | `Qwen/Qwen3-8B` | 256 | 1.21 GB | 75.5 MB | 21.8 GiB | **44.87 / 31.08** | `weights/qwen3_8b_r256` *(HF 链接待填)* |
-| **Tacit-Qwen3-8B-r128** | `Qwen/Qwen3-8B` | 128 | 605.0 MB | 37.8 MB | 19.7 GiB | 42.43 / 27.78 | `weights/qwen3_8b_r128` *(HF 链接待填)* |
+| **Tacit-Gemma2-2B-r128** | `google/gemma-2-2b-it` | 128 | 322.6 MB | 15.3 MB | 7.8 GiB | **46.10 / 33.33** | [🤗 `zhyGuGu/Tacit-Gemma2-2B-r128`](https://huggingface.co/zhyGuGu/Tacit-Gemma2-2B-r128) |
+| **Tacit-Qwen3-8B-r256** | `Qwen/Qwen3-8B` | 256 | 1.21 GB | 75.5 MB | 21.8 GiB | **44.87 / 31.08** | [🤗 `zhyGuGu/Tacit-Qwen3-8B-r256`](https://huggingface.co/zhyGuGu/Tacit-Qwen3-8B-r256) |
+| **Tacit-Qwen3-8B-r128** | `Qwen/Qwen3-8B` | 128 | 605.0 MB | 37.8 MB | 19.7 GiB | 42.43 / 27.78 | [🤗 `zhyGuGu/Tacit-Qwen3-8B-r128`](https://huggingface.co/zhyGuGu/Tacit-Qwen3-8B-r128) |
 
 ---
 
@@ -101,7 +103,7 @@ pip install -e ".[nvml]"
 
 ### 纯前向文档编译与问答推理
 
-示例假设您已获得基座访问权限，并将同一版本的 `model.safetensors` 和 `tacit_config.json` 放在 `weights/gemma2_2b_r128/`。本地文件和目录直接传路径。远端请显式使用 `hf://owner/repository`，可向 `from_pretrained` 传入 `revision` 锁定版本。缺失的本地路径会直接报错。
+示例假设您已获得基座模型访问权限，可通过 `hf://owner/repository` 直接从 Hugging Face 加载对应的 `TacitWriter` 权重（可传入 `revision` 锁定版本），也可直接传入包含 `model.safetensors` 与 `tacit_config.json` 的本地目录。缺失的本地路径会直接报错。
 
 ```python
 import torch
@@ -119,7 +121,9 @@ model = AutoModelForCausalLM.from_pretrained(
 ).cuda()
 
 host = FrozenHost(model, tokenizer, cfg.host)
-writer = TacitWriter.from_pretrained("weights/gemma2_2b_r128", cfg.host, cfg.compiler, device="cuda")
+writer = TacitWriter.from_pretrained(
+    "hf://zhyGuGu/Tacit-Gemma2-2B-r128", cfg.host, cfg.compiler, device="cuda"
+)
 compiler = TacitCompiler(host, writer)
 
 # 零反向传播编译任意长度文档
@@ -231,7 +235,7 @@ python scripts/train.py \
 # 域内 Val
 python scripts/evaluate.py \
   --config configs/gemma2_2b_r128.yaml \
-  --writer-checkpoint weights/gemma2_2b_r128 \
+  --writer-checkpoint hf://zhyGuGu/Tacit-Gemma2-2B-r128 \
   --panel in_domain_val \
   --data data/prepared/in_domain_val.jsonl \
   --donors data/prepared/in_domain_val_donors.json \
@@ -241,7 +245,7 @@ python scripts/evaluate.py \
 # LongBench（自动切换模板与 128/128/64/32 分源解码预算）
 python scripts/evaluate.py \
   --config configs/gemma2_2b_r128.yaml \
-  --writer-checkpoint weights/gemma2_2b_r128 \
+  --writer-checkpoint hf://zhyGuGu/Tacit-Gemma2-2B-r128 \
   --panel longbench \
   --data data/prepared/longbench.jsonl \
   --donors data/prepared/longbench_donors.json \
@@ -250,7 +254,7 @@ python scripts/evaluate.py \
 # RMS 阻尼多文档顺序写入
 python scripts/evaluate.py \
   --config configs/gemma2_2b_r128.yaml \
-  --writer-checkpoint weights/gemma2_2b_r128 \
+  --writer-checkpoint hf://zhyGuGu/Tacit-Gemma2-2B-r128 \
   --data data/prepared/in_domain_val.jsonl \
   --protection-data data/prepared/protection_eval.jsonl \
   --mode multidoc --multidoc-mode rms_damped --multidoc-n 8 --multidoc-alpha 0.80
@@ -258,14 +262,14 @@ python scripts/evaluate.py \
 # 盲筛反事实事实替换评测
 python scripts/evaluate.py \
   --config configs/gemma2_2b_r128.yaml \
-  --writer-checkpoint weights/gemma2_2b_r128 \
+  --writer-checkpoint hf://zhyGuGu/Tacit-Gemma2-2B-r128 \
   --data data/prepared/counterfactual_pairs.jsonl \
   --mode counterfactual
 
 # 单卡延迟与 NVML 峰值显存测速
 python scripts/benchmark_cost.py \
   --config configs/gemma2_2b_r128.yaml \
-  --writer-checkpoint weights/gemma2_2b_r128 \
+  --writer-checkpoint hf://zhyGuGu/Tacit-Gemma2-2B-r128 \
   --lengths 512 2048 4096 8192 16384 32768 61440
 ```
 

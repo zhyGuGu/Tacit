@@ -7,7 +7,9 @@
 <h1>Tacit: Learning to Learn from a Poor Gradient<br>for Forward-Only Document Internalization</h1>
 
 <p align="center">
-  <strong>Xiaohongshu</strong> &nbsp;&middot;&nbsp; <strong>Georgia Institute of Technology</strong>
+  <img src="assets/logo_rednote.png" height="20" align="absmiddle" alt="RedNote">&nbsp;<strong>Xiaohongshu</strong>
+  &nbsp;&nbsp;&middot;&nbsp;&nbsp;
+  <img src="assets/logo_gt.png" height="18" align="absmiddle" alt="Georgia Tech">&nbsp;<strong>Georgia Institute of Technology</strong>
 </p>
 
 <p align="center">
@@ -78,9 +80,9 @@ All checkpoints store only the compact shared meta-learned `TacitWriter` paramet
 
 | Checkpoint | Base Host | Rank | Writer Size (BF16) | Doc State | 60K Peak Mem | Avg F1 / Binding | Weights |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Tacit-Gemma2-2B-r128** | `google/gemma-2-2b-it` | 128 | 322.6 MB | 15.3 MB | 7.8 GiB | **46.10 / 33.33** | `weights/gemma2_2b_r128` *(HF link pending)* |
-| **Tacit-Qwen3-8B-r256** | `Qwen/Qwen3-8B` | 256 | 1.21 GB | 75.5 MB | 21.8 GiB | **44.87 / 31.08** | `weights/qwen3_8b_r256` *(HF link pending)* |
-| **Tacit-Qwen3-8B-r128** | `Qwen/Qwen3-8B` | 128 | 605.0 MB | 37.8 MB | 19.7 GiB | 42.43 / 27.78 | `weights/qwen3_8b_r128` *(HF link pending)* |
+| **Tacit-Gemma2-2B-r128** | `google/gemma-2-2b-it` | 128 | 322.6 MB | 15.3 MB | 7.8 GiB | **46.10 / 33.33** | [🤗 `zhyGuGu/Tacit-Gemma2-2B-r128`](https://huggingface.co/zhyGuGu/Tacit-Gemma2-2B-r128) |
+| **Tacit-Qwen3-8B-r256** | `Qwen/Qwen3-8B` | 256 | 1.21 GB | 75.5 MB | 21.8 GiB | **44.87 / 31.08** | [🤗 `zhyGuGu/Tacit-Qwen3-8B-r256`](https://huggingface.co/zhyGuGu/Tacit-Qwen3-8B-r256) |
+| **Tacit-Qwen3-8B-r128** | `Qwen/Qwen3-8B` | 128 | 605.0 MB | 37.8 MB | 19.7 GiB | 42.43 / 27.78 | [🤗 `zhyGuGu/Tacit-Qwen3-8B-r128`](https://huggingface.co/zhyGuGu/Tacit-Qwen3-8B-r128) |
 
 ---
 
@@ -101,7 +103,7 @@ pip install -e ".[nvml]"
 
 ### Forward-Only Document Compilation & QA
 
-Obtain access to the base model and put the matching `model.safetensors` and `tacit_config.json` in `weights/gemma2_2b_r128/`. Pass local files or directories as paths. For Hub snapshots use `hf://owner/repository` and optionally pin `revision` in `from_pretrained`. Missing local paths fail locally.
+Obtain access to the base model and load the matching released `TacitWriter` checkpoint directly from Hugging Face via `hf://owner/repository` (optionally pinning `revision`), or pass a local directory containing `model.safetensors` and `tacit_config.json`. Missing local paths fail locally.
 
 ```python
 import torch
@@ -119,7 +121,9 @@ model = AutoModelForCausalLM.from_pretrained(
 ).cuda()
 
 host = FrozenHost(model, tokenizer, cfg.host)
-writer = TacitWriter.from_pretrained("weights/gemma2_2b_r128", cfg.host, cfg.compiler, device="cuda")
+writer = TacitWriter.from_pretrained(
+    "hf://zhyGuGu/Tacit-Gemma2-2B-r128", cfg.host, cfg.compiler, device="cuda"
+)
 compiler = TacitCompiler(host, writer)
 
 # Compile arbitrary-length document with zero backpropagation
@@ -231,7 +235,7 @@ python scripts/train.py \
 # In-Domain Val
 python scripts/evaluate.py \
   --config configs/gemma2_2b_r128.yaml \
-  --writer-checkpoint weights/gemma2_2b_r128 \
+  --writer-checkpoint hf://zhyGuGu/Tacit-Gemma2-2B-r128 \
   --panel in_domain_val \
   --data data/prepared/in_domain_val.jsonl \
   --donors data/prepared/in_domain_val_donors.json \
@@ -241,7 +245,7 @@ python scripts/evaluate.py \
 # LongBench (automatic compiled wrapper & 128/128/64/32 per-source budgets)
 python scripts/evaluate.py \
   --config configs/gemma2_2b_r128.yaml \
-  --writer-checkpoint weights/gemma2_2b_r128 \
+  --writer-checkpoint hf://zhyGuGu/Tacit-Gemma2-2B-r128 \
   --panel longbench \
   --data data/prepared/longbench.jsonl \
   --donors data/prepared/longbench_donors.json \
@@ -250,7 +254,7 @@ python scripts/evaluate.py \
 # RMS-Damped Multi-Document Writing
 python scripts/evaluate.py \
   --config configs/gemma2_2b_r128.yaml \
-  --writer-checkpoint weights/gemma2_2b_r128 \
+  --writer-checkpoint hf://zhyGuGu/Tacit-Gemma2-2B-r128 \
   --data data/prepared/in_domain_val.jsonl \
   --protection-data data/prepared/protection_eval.jsonl \
   --mode multidoc --multidoc-mode rms_damped --multidoc-n 8 --multidoc-alpha 0.80
@@ -258,14 +262,14 @@ python scripts/evaluate.py \
 # Blind Counterfactual Evaluation
 python scripts/evaluate.py \
   --config configs/gemma2_2b_r128.yaml \
-  --writer-checkpoint weights/gemma2_2b_r128 \
+  --writer-checkpoint hf://zhyGuGu/Tacit-Gemma2-2B-r128 \
   --data data/prepared/counterfactual_pairs.jsonl \
   --mode counterfactual
 
 # Single-GPU Latency & NVML Memory Profiler
 python scripts/benchmark_cost.py \
   --config configs/gemma2_2b_r128.yaml \
-  --writer-checkpoint weights/gemma2_2b_r128 \
+  --writer-checkpoint hf://zhyGuGu/Tacit-Gemma2-2B-r128 \
   --lengths 512 2048 4096 8192 16384 32768 61440
 ```
 
