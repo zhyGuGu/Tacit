@@ -1,0 +1,9 @@
+{
+  "seed": 20261201,
+  "pairs": {
+    "toy:lumen_bridge": "toy:solstice_observatory",
+    "toy:solstice_observatory": "toy:mariner_archive",
+    "toy:mariner_archive": "toy:veridian_botanical",
+    "toy:veridian_botanical": "toy:lumen_bridge"
+  }
+}

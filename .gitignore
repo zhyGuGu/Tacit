@@ -1,0 +1,45 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Model weights & checkpoints (weight-free repository)
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.safetensors
+*.gguf
+*.onnx
+checkpoints/
+weights/
+
+# Downloaded / processed datasets & evaluation outputs
+data/raw/
+data/prepared/
+data/processed/
+data/cache/
+outputs/
+logs/
+runs/
+wandb/
+*.sqlite3
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

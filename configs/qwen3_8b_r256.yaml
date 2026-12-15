@@ -1,0 +1,59 @@
+host:
+  model_name_or_path: "Qwen/Qwen3-8B"
+  family: "qwen3"
+  num_layers: 36
+  hidden_size: 4096
+  intermediate_size: 12288
+  logit_soft_cap: null
+  has_post_ffn_norm: false
+  rmsnorm_unit_offset: false
+  prepend_bos: false
+  dtype: "bfloat16"
+
+compiler:
+  rank: 256
+  inner_steps: 4
+  block_size: 1024
+  block_stride: 1023
+  logit_window_size: 256
+  adam_beta1: 0.9
+  adam_beta2: 0.95
+  adam_weight_decay: 0.01
+  adam_rel_eps: 0.01
+  whitening_gamma_max: 6.0
+  whitening_trace_eps: 1.0e-6
+  whitening_init_logit: -7.295
+  step_size_init: 5.0e-5
+  token_weight_hidden: 128
+  token_weight_softplus_beta: 3.0
+  multidoc_rms_alpha: 0.80
+
+training:
+  seed: 42
+  outer_batch_size: 64
+  phase1_steps: 4000
+  phase2_steps: 2000
+  total_steps: 6000
+  warmup_steps: 100
+  plateau_through: 5500
+  tail_min_lr_fraction: 0.1
+  lr_main: 8.0e-6
+  lr_eta: 4.0e-5
+  lr_phi: 1.5e-2
+  phase2_lr_main: 6.0e-6
+  phase2_lr_eta: 3.0e-5
+  phase2_lr_phi: 1.0e-2
+  weight_decay: 0.01
+  protection_weight: 0.03
+  truncated_full_steps: 2
+  max_teacher_tokens: 256
+  pack_min_blocks: 4
+  pack_max_blocks: 8
+  phase1_role_weights:
+    fact: 0.75
+    multi: 0.25
+  phase2_role_weights:
+    natural: 0.50
+    packed: 0.20
+    multi: 0.15
+    fact: 0.15

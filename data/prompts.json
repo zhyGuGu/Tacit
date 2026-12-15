@@ -1,0 +1,27 @@
+{
+  "gemma2": {
+    "qa_compiled": "<bos><start_of_turn>user\n\n\nAnswer the following question. Output only the answer and do not output any other words.\n\nQuestion: {{QUESTION}}<end_of_turn>\n<start_of_turn>model\n",
+    "qa_open_book": "<bos><start_of_turn>user\n\n\n{{DOCUMENT}}\n\nAnswer the following question. Output only the answer and do not output any other words.\n\nQuestion: {{QUESTION}}<end_of_turn>\n<start_of_turn>model\n",
+    "longbench_compiled": "<bos><start_of_turn>user\nAnswer the question briefly. Return only the answer.\n\nQuestion: {{QUESTION}}<end_of_turn>\n<start_of_turn>model\n",
+    "longbench_open_book": "<bos><start_of_turn>user\nDocument:\n{{DOCUMENT}}\n\nAnswer the question briefly. Return only the answer.\n\nQuestion: {{QUESTION}}<end_of_turn>\n<start_of_turn>model\n",
+    "protection": "<bos><start_of_turn>user\n\n\nAnswer the following question. Output only the answer and do not output any other words.\n\nQuestion: {{QUESTION}}<end_of_turn>\n<start_of_turn>model\n"
+  },
+  "qwen3": {
+    "qa_compiled": "<|im_start|>user\nAnswer the following question. Output only the answer and do not output any other words.\n\nQuestion: {{QUESTION}}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "qa_open_book": "<|im_start|>user\n{{DOCUMENT}}\n\nAnswer the following question. Output only the answer and do not output any other words.\n\nQuestion: {{QUESTION}}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "longbench_compiled": "<|im_start|>user\nAnswer the following question. Output only the answer and do not output any other words.\n\nQuestion: {{QUESTION}}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "longbench_open_book": "<|im_start|>user\nDocument:\n{{DOCUMENT}}\n\nAnswer the question briefly. Return only the answer.\n\nQuestion: {{QUESTION}}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+    "protection": "<|im_start|>user\nAnswer the following question. Output only the answer and do not output any other words.\n\nQuestion: {{QUESTION}}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+  },
+  "truncation": {
+    "icl_context_window": 8192,
+    "qa_max_new_tokens": 256,
+    "qa_prefix_suffix_tokens": 3968,
+    "longbench_max_new_tokens": {
+      "narrativeqa": 128,
+      "qasper": 128,
+      "multifieldqa_en": 64,
+      "hotpotqa": 32
+    }
+  }
+}

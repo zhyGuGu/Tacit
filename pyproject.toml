@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77.0.3", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tacit-compiler"
+version = "0.1.0"
+description = "Tacit: Learning to Learn from a Poor Gradient for Forward-Only Document Internalization"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.3.0",
+    "transformers>=4.51.0,<5",
+    "datasets>=2.20.0,<4",
+    "pyarrow>=15.0.0",
+    "numpy>=1.26.0",
+    "scipy>=1.11.0",
+    "pyyaml>=6.0.0",
+    "tqdm>=4.66.0",
+    "safetensors>=0.4.3",
+    "huggingface-hub>=0.25.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+nvml = [
+    "nvidia-ml-py>=12.535.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["tacit*"]
+
+[tool.setuptools.package-data]
+"tacit.resources" = ["*.json"]

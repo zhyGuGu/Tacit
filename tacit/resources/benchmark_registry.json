@@ -1,0 +1,335 @@
+{
+  "schema_version": "1.3",
+  "note": "The training recipe builds a public example. Paper accounting records historical corpora separately. Panel counts are targets. Exact replay requires the corresponding selectors.",
+  "panels": {
+    "in_domain_val": {
+      "metric": "squad_f1",
+      "prompt_mode": "qa_compiled",
+      "max_new_tokens": 256,
+      "protection_probes_per_doc": 32,
+      "partition": {
+        "role": "val",
+        "val_fraction": 0.357,
+        "seed": 20261201
+      },
+      "paper_totals": {
+        "documents": 776,
+        "questions": 1530
+      },
+      "sources": {
+        "Natural Questions": {
+          "hf_dataset": "google-research-datasets/natural_questions",
+          "hf_config": "default",
+          "hf_split": "validation",
+          "format": "nq_nested",
+          "include_yes_no": false,
+          "paper_documents": 320,
+          "paper_questions": 329
+        },
+        "TriviaQA RC": {
+          "hf_dataset": "mandarjoshi/trivia_qa",
+          "hf_config": "rc",
+          "hf_split": "validation",
+          "paper_documents": 300,
+          "paper_questions": 352
+        },
+        "Quoref": {
+          "hf_dataset": "allenai/quoref",
+          "hf_config": null,
+          "hf_split": "validation",
+          "paper_documents": 156,
+          "paper_questions": 849,
+          "format": "quoref_parquet",
+          "hf_revision": "refs/convert/parquet"
+        }
+      }
+    },
+    "in_domain_test": {
+      "metric": "squad_f1",
+      "prompt_mode": "qa_compiled",
+      "max_new_tokens": 256,
+      "protection_probes_per_doc": 32,
+      "partition": {
+        "role": "test",
+        "val_fraction": 0.357,
+        "seed": 20261201
+      },
+      "paper_totals": {
+        "documents": 1397,
+        "questions": 2292
+      },
+      "sources": {
+        "Natural Questions": {
+          "hf_dataset": "google-research-datasets/natural_questions",
+          "hf_config": "default",
+          "hf_split": "validation",
+          "format": "nq_nested",
+          "include_yes_no": false,
+          "paper_questions": 665
+        },
+        "TriviaQA RC": {
+          "hf_dataset": "mandarjoshi/trivia_qa",
+          "hf_config": "rc",
+          "hf_split": "validation",
+          "paper_questions": 716
+        },
+        "Quoref": {
+          "hf_dataset": "allenai/quoref",
+          "hf_config": null,
+          "hf_split": "validation",
+          "paper_questions": 911,
+          "format": "quoref_parquet",
+          "hf_revision": "refs/convert/parquet"
+        }
+      }
+    },
+    "longbench": {
+      "metric": "longbench_f1",
+      "prompt_mode": "longbench_compiled",
+      "protection_probes_per_doc": 0,
+      "subset_seed": 20261128,
+      "paper_totals": {
+        "documents": 209,
+        "questions": 324
+      },
+      "sources": {
+        "narrativeqa": {
+          "hf_dataset": "zai-org/LongBench",
+          "hf_config": "narrativeqa",
+          "hf_split": "test",
+          "max_new_tokens": 128,
+          "paper_questions": 84,
+          "paper_documents": 9,
+          "hf_file": "data.zip",
+          "format": "longbench_jsonl"
+        },
+        "qasper": {
+          "hf_dataset": "zai-org/LongBench",
+          "hf_config": "qasper",
+          "hf_split": "test",
+          "max_new_tokens": 128,
+          "paper_questions": 94,
+          "paper_documents": 66,
+          "hf_file": "data.zip",
+          "format": "longbench_jsonl"
+        },
+        "multifieldqa_en": {
+          "hf_dataset": "zai-org/LongBench",
+          "hf_config": "multifieldqa_en",
+          "hf_split": "test",
+          "max_new_tokens": 64,
+          "paper_questions": 68,
+          "paper_documents": 56,
+          "hf_file": "data.zip",
+          "format": "longbench_jsonl"
+        },
+        "hotpotqa": {
+          "hf_dataset": "zai-org/LongBench",
+          "hf_config": "hotpotqa",
+          "hf_split": "test",
+          "max_new_tokens": 32,
+          "paper_questions": 78,
+          "paper_documents": 78,
+          "hf_file": "data.zip",
+          "format": "longbench_jsonl"
+        }
+      },
+      "protection_unit": "question"
+    },
+    "cross_domain": {
+      "metric": "squad_f1",
+      "prompt_mode": "qa_compiled",
+      "max_new_tokens": 256,
+      "protection_probes_per_doc": 4,
+      "subset_seed": 20261128,
+      "paper_totals": {
+        "documents": 1212,
+        "questions": 1851
+      },
+      "sources": {
+        "COVID-QA": {
+          "hf_dataset": "deepset/covid_qa_deepset",
+          "hf_config": null,
+          "hf_split": "train",
+          "max_questions_per_doc": 4,
+          "paper_documents": 101,
+          "paper_questions": 361
+        },
+        "FairytaleQA": {
+          "hf_dataset": "WorkInTheDark/FairytaleQA",
+          "hf_config": null,
+          "hf_split": "train+validation+test",
+          "format": "fairytaleqa_story_section",
+          "local_only": true,
+          "sampling": "balanced_by_group",
+          "paper_questions": 960,
+          "paper_documents": 837
+        },
+        "CUAD": {
+          "hf_dataset": "theatticusproject/cuad",
+          "hf_file": "CUAD_v1/CUAD_v1.json",
+          "hf_config": null,
+          "hf_split": null,
+          "format": "cuad_v1_json",
+          "max_answer_words": 10,
+          "sampling": "balanced_by_doc",
+          "paper_questions": 530,
+          "paper_documents": 274
+        }
+      }
+    }
+  },
+  "multidoc_cohort": {
+    "source_panel": "in_domain_val",
+    "max_capacity": 16,
+    "capacities": [
+      1,
+      2,
+      4,
+      8,
+      16
+    ],
+    "seed": 20261201,
+    "total_documents": 656,
+    "total_questions": 1013,
+    "source_doc_limits": {
+      "Natural Questions": 288,
+      "TriviaQA RC": 288,
+      "Quoref": 80
+    },
+    "source_question_limits": {
+      "Natural Questions": 295,
+      "TriviaQA RC": 340,
+      "Quoref": 378
+    }
+  },
+  "training": {
+    "phase1_unpacked_steps": 4000,
+    "phase2_packed_steps": 2000,
+    "pack_block_range": [
+      4,
+      8
+    ],
+    "phase1_role_weights": {
+      "fact": 0.75,
+      "multi": 0.25
+    },
+    "phase2_role_weights": {
+      "natural": 0.5,
+      "packed": 0.2,
+      "multi": 0.15,
+      "fact": 0.15
+    },
+    "sources": {
+      "Natural Questions": {
+        "hf_dataset": "google-research-datasets/natural_questions",
+        "hf_config": "default",
+        "hf_split": "train",
+        "format": "nq_nested",
+        "include_yes_no": false,
+        "default_role": "fact"
+      },
+      "TriviaQA RC": {
+        "hf_dataset": "mandarjoshi/trivia_qa",
+        "hf_config": "rc",
+        "hf_split": "train",
+        "default_role": "fact"
+      },
+      "Quoref": {
+        "hf_dataset": "allenai/quoref",
+        "hf_config": null,
+        "hf_split": "train",
+        "default_role": "multi",
+        "format": "quoref_parquet",
+        "hf_revision": "refs/convert/parquet"
+      }
+    },
+    "recipe": "minimal_public_recipe",
+    "description": "Three-source reference recipe. Role weights are defaults for the public training script."
+  },
+  "protection_train": {
+    "note": "Disjoint training protection pool drawn from public train splits; never overlaps protection_eval.",
+    "sources": {
+      "SQuAD": {
+        "hf_dataset": "rajpurkar/squad",
+        "hf_config": null,
+        "hf_split": "train"
+      },
+      "DROP": {
+        "hf_dataset": "ucinlp/drop",
+        "hf_config": null,
+        "hf_split": "train"
+      }
+    }
+  },
+  "protection_eval": {
+    "note": "Disjoint evaluation protection pool drawn from public validation splits; never used during training.",
+    "probes_per_doc": 32,
+    "sources": {
+      "SQuAD": {
+        "hf_dataset": "rajpurkar/squad",
+        "hf_config": null,
+        "hf_split": "validation"
+      },
+      "DROP": {
+        "hf_dataset": "ucinlp/drop",
+        "hf_config": null,
+        "hf_split": "validation"
+      }
+    }
+  },
+  "paper_accounting": {
+    "gemma2_2b": {
+      "eligible_pool": {
+        "documents": 257202,
+        "source_buckets": [
+          "MS MARCO MQA",
+          "FineWeb-Edu",
+          "Constructed 2–8 block contexts",
+          "IFT-MQA",
+          "TriviaQA",
+          "Natural Questions",
+          "Wikipedia",
+          "IFT-1QA",
+          "SQuAD",
+          "PwC",
+          "NewsQA",
+          "DROP",
+          "MuSiQue",
+          "Quoref",
+          "AdversarialQA"
+        ]
+      },
+      "matched": {
+        "distinct_documents": 181047,
+        "raw_tokens": 135006199
+      },
+      "full_6k": {
+        "distinct_documents": 241223,
+        "target_documents": 230224,
+        "distractor_only_documents": 10999,
+        "raw_tokens": 194775780
+      }
+    },
+    "qwen3_8b": {
+      "ranks": [
+        128,
+        256
+      ],
+      "corpus_inventory_raw_units": 500000,
+      "first_4k": {
+        "presentations": 256000,
+        "distinct_documents": 141675
+      },
+      "last_2k": {
+        "presentations": 128000,
+        "by_origin": {
+          "legacy_pool": 64000,
+          "natural": 32000,
+          "multi": 19200,
+          "packed": 12800
+        }
+      }
+    }
+  }
+}
