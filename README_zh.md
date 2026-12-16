@@ -49,7 +49,7 @@
     </td>
     <td width="25%" valign="top">
       <strong>7.5% 训练文档即领先</strong><br>
-      直接在部署伪梯度下从零元训练，仅用 D2L 7.5% 的训练文档即在全部评测面板取得更高文档绑定度；同数据量下 D2L 坍缩而 Tacit 稳健收敛。
+      直接在部署伪梯度下从零元训练，仅用 D2L 7.5% 的训练文档即在 Gemma-2-2B 全部四个面板上取得高于 D2L 与 SHINE 的文档绑定度，并在 Qwen3-8B 上取得高于两版 SHINE 的平均绑定度；同数据量下 D2L 坍缩而 Tacit 稳健收敛。
     </td>
     <td width="25%" valign="top">
       <strong>多文档 RMS 阻尼写入</strong><br>

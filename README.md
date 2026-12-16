@@ -49,7 +49,7 @@
     </td>
     <td width="25%" valign="top">
       <strong>7.5% Training Documents</strong><br>
-      Meta-trained from scratch under the deployment pseudo-gradient, outperforming D2L and SHINE in document binding across all panels—succeeding where same-data D2L collapses.
+      Meta-trained from scratch under the deployment pseudo-gradient, beating D2L and SHINE in document binding across all four panels on Gemma-2-2B (and achieving higher mean binding than both SHINE checkpoints on Qwen3-8B), while succeeding where same-data D2L collapses.
     </td>
     <td width="25%" valign="top">
       <strong>Multi-Document Writing</strong><br>
