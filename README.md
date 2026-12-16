@@ -17,8 +17,8 @@
 </p>
 
 <p align="center">
-  <a href="assets/Tacit_Preprint.pdf"><img src="https://img.shields.io/badge/Paper-Preprint%20PDF-C81E2B?style=flat-square&logo=adobeacrobatreader&logoColor=white" height="20" alt="Paper PDF"></a>
-  <a href="assets/Tacit_Preprint.pdf"><img src="https://img.shields.io/badge/arXiv-Coming%20Soon-B31B1B?style=flat-square&logo=arxiv&logoColor=white" height="20" alt="arXiv Coming Soon"></a>
+  <a href="https://arxiv.org/abs/2612.23880"><img src="https://img.shields.io/badge/arXiv-2612.23880-B31B1B?style=flat-square&logo=arxiv&logoColor=white" height="20" alt="arXiv:2612.23880"></a>
+  <a href="https://arxiv.org/pdf/2612.23880"><img src="https://img.shields.io/badge/Paper-PDF-C81E2B?style=flat-square&logo=adobeacrobatreader&logoColor=white" height="20" alt="Paper PDF"></a>
   <a href="#model-zoo"><img src="https://img.shields.io/badge/Weights-Hugging%20Face-C9A96E?style=flat-square&logo=huggingface&logoColor=18181B" height="20" alt="Model Zoo"></a>
   <img src="https://img.shields.io/badge/Python-3.10%2B-18181B?style=flat-square&logo=python&logoColor=white" height="20" alt="Python">
   <img src="https://img.shields.io/badge/PyTorch-2.3%2B-18181B?style=flat-square&logo=pytorch&logoColor=EE4C2C" height="20" alt="PyTorch">
@@ -282,14 +282,18 @@ The multi-document example groups the supplied data. For the strict 656-document
 
 ## Citation
 
-> **arXiv coming soon** — the full preprint PDF is available directly in this repository ([`Tacit_Preprint.pdf`](assets/Tacit_Preprint.pdf)).
+If you find Tacit useful in your research, please cite our paper ([arXiv:2612.23880](https://arxiv.org/abs/2612.23880), [PDF](https://arxiv.org/pdf/2612.23880)):
 
 ```bibtex
 @article{gu2026tacit,
-  title   = {Tacit: Learning to Learn from a Poor Gradient for Forward-Only Document Internalization},
-  author  = {Gu, Zhiyuan and Hu, Xinxin and Chen, Zehan and Que, Maofei and Ning, Weiyu and Wang, Zicun and Deng, Zherui and Luo, Cen and Hu, Yao and Jiang, Xiaolong and Li, Pan},
-  journal = {arXiv preprint},
-  year    = {2026}
+  title         = {Tacit: Learning to Learn from a Poor Gradient for Forward-Only Document Internalization},
+  author        = {Gu, Zhiyuan and Hu, Xinxin and Chen, Zehan and Que, Maofei and Ning, Weiyu and Wang, Zicun and Deng, Zherui and Luo, Cen and Hu, Yao and Jiang, Xiaolong and Li, Pan},
+  journal       = {arXiv preprint arXiv:2612.23880},
+  year          = {2026},
+  eprint        = {2612.23880},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG},
+  url           = {https://arxiv.org/abs/2612.23880}
 }
 ```
 
