@@ -60,6 +60,11 @@ class TestConfigsAndPrompts(unittest.TestCase):
         self.assertEqual((g2.compiler.rank, g2.compiler.inner_steps), (128, 4))
         self.assertEqual(g2.host.logit_soft_cap, 30.0)
         self.assertTrue(g2.host.has_post_ffn_norm)
+        self.assertIsNone(g2.compiler.step_size_cap)
+        self.assertAlmostEqual(g2.compiler.step_size_init, 5.0e-5)
+        self.assertAlmostEqual(g2.training.lr_main, 6.0e-6)
+        self.assertAlmostEqual(g2.training.lr_eta, 6.0e-6)
+        self.assertAlmostEqual(g2.training.phase2_lr_phi, 1.5e-2)
 
         q128 = load_config(REPO_ROOT / "configs" / "qwen3_8b_r128.yaml")
         q256 = load_config(REPO_ROOT / "configs" / "qwen3_8b_r256.yaml")
@@ -68,6 +73,13 @@ class TestConfigsAndPrompts(unittest.TestCase):
             self.assertEqual(cfg.compiler.rank, expected_rank)
             self.assertIsNone(cfg.host.logit_soft_cap)
             self.assertFalse(cfg.host.has_post_ffn_norm)
+            self.assertAlmostEqual(cfg.compiler.step_size_init, 5.0e-4)
+            self.assertAlmostEqual(cfg.compiler.step_size_cap, 0.12)
+            self.assertAlmostEqual(cfg.training.multi_role_loss_weight, 0.5)
+            self.assertEqual(
+                cfg.training.phase2_role_weights,
+                {"fact": 0.50, "natural": 0.25, "multi": 0.15, "packed": 0.10},
+            )
 
         self.assertEqual(26 * 2304 * 128 * 2, 15_335_424)
         self.assertEqual(36 * 4096 * 128 * 2, 37_748_736)
@@ -599,6 +611,105 @@ class TestPyTorchModules(unittest.TestCase):
             for k, v in w1.state_dict().items():
                 torch.testing.assert_close(w2.state_dict()[k], v)
 
+    def test_step_size_cap_folding_and_legacy_config_compat(self) -> None:
+        from tacit.config import CompilerConfig, HostConfig
+        from tacit.writer import TacitWriter
+
+        hcfg = HostConfig("toy", "qwen3", 2, 16, 32, dtype="float32")
+        ccfg = CompilerConfig(
+            rank=4,
+            inner_steps=2,
+            token_weight_hidden=8,
+            step_size_init=5.0e-4,
+            step_size_cap=0.12,
+        )
+        writer = TacitWriter(hcfg, ccfg, seed=5)
+        self.assertFalse(writer.step_sizes_folded)
+        torch.testing.assert_close(
+            writer.effective_step_sizes(),
+            torch.full((2, 2), 5.0e-4),
+            rtol=1e-6,
+            atol=1e-7,
+        )
+        with torch.no_grad():
+            writer.step_sizes.fill_(0.24)
+        expected_eff = 0.12 * math.tanh(0.24 / 0.12)
+        torch.testing.assert_close(
+            writer.effective_step_sizes(),
+            torch.full((2, 2), expected_eff),
+            rtol=1e-6,
+            atol=1e-7,
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            writer.save_pretrained(tmp, dtype=torch.float32)
+            reloaded = TacitWriter.from_pretrained(tmp, hcfg, ccfg, device="cpu")
+            self.assertTrue(reloaded.step_sizes_folded)
+            torch.testing.assert_close(
+                reloaded.effective_step_sizes(),
+                torch.full((2, 2), expected_eff),
+                rtol=1e-6,
+                atol=1e-7,
+            )
+            # Legacy published HF sidecars omit step_size_cap and carry step_size_init=5e-5.
+            sidecar = Path(tmp) / "tacit_config.json"
+            meta = json.loads(sidecar.read_text(encoding="utf-8"))
+            meta["compiler"].pop("step_size_cap", None)
+            meta["compiler"]["step_size_init"] = 5.0e-5
+            sidecar.write_text(json.dumps(meta), encoding="utf-8")
+            legacy = TacitWriter.from_pretrained(tmp, hcfg, ccfg, device="cpu")
+            self.assertTrue(legacy.step_sizes_folded)
+            torch.testing.assert_close(
+                legacy.effective_step_sizes(),
+                torch.full((2, 2), expected_eff),
+                rtol=1e-6,
+                atol=1e-7,
+            )
+
+    def test_outer_stabilization_relative_and_group_clipping(self) -> None:
+        from tacit.config import CompilerConfig, HostConfig
+        from tacit.stabilization import PerLayerRelativeGradClipper, clip_writer_gradient_groups
+        from tacit.writer import TacitWriter
+
+        hcfg = HostConfig("toy", "qwen3", 4, 8, 16, dtype="float32")
+        ccfg = CompilerConfig(rank=4, inner_steps=2, token_weight_hidden=8)
+        writer = TacitWriter(hcfg, ccfg, seed=3)
+
+        clipper = PerLayerRelativeGradClipper(multiplier=10.0, window=2)
+        for _ in range(2):
+            writer.keys_a.grad = torch.ones_like(writer.keys_a)
+            writer.init_content_b0.grad = torch.ones_like(writer.init_content_b0)
+            writer.step_sizes.grad = torch.ones_like(writer.step_sizes)
+            clipper.apply(writer)
+
+        writer.keys_a.grad = torch.ones_like(writer.keys_a)
+        writer.keys_a.grad[0, 2].mul_(50.0)
+        writer.init_content_b0.grad = torch.ones_like(writer.init_content_b0)
+        writer.step_sizes.grad = torch.ones_like(writer.step_sizes)
+        stats = clipper.apply(writer)
+        self.assertEqual(stats["clipped_slices"], 1)
+        base_norm = float(torch.linalg.vector_norm(torch.ones_like(writer.keys_a[0, 0])).item())
+        self.assertAlmostEqual(
+            float(torch.linalg.vector_norm(writer.keys_a.grad[0, 2]).item()),
+            10.0 * base_norm,
+            places=4,
+        )
+
+        # Verify state_dict roundtrip and 5-group 1/sqrt(5) clipping.
+        saved_state = clipper.state_dict()
+        restored = PerLayerRelativeGradClipper(multiplier=10.0, window=2)
+        restored.load_state_dict(saved_state)
+        self.assertEqual(restored.state_dict()["history"], saved_state["history"])
+
+        writer.whitening_phi.grad = torch.full_like(writer.whitening_phi, 10.0)
+        for p in writer.token_weight_mlp.parameters():
+            p.grad = torch.full_like(p, 10.0)
+        clip_writer_gradient_groups(writer, total_max_norm=1.0)
+        limit = 1.0 / math.sqrt(5.0)
+        for p in (writer.keys_a, writer.init_content_b0, writer.step_sizes, writer.whitening_phi):
+            self.assertLessEqual(float(torch.linalg.vector_norm(p.grad).item()), limit + 1e-5)
+        tw_norm = math.sqrt(sum(float(p.grad.square().sum().item()) for p in writer.token_weight_mlp.parameters()))
+        self.assertLessEqual(tw_norm, limit + 1e-5)
+
     @unittest.skipUnless(HAS_TRANSFORMERS, "transformers not installed in this environment")
     def test_one_step_training_gemma2_and_qwen3(self) -> None:
         from transformers import Gemma2Config, Gemma2ForCausalLM, Qwen3Config, Qwen3ForCausalLM
@@ -670,10 +781,75 @@ class TestPyTorchModules(unittest.TestCase):
                     train.main()
                 ckpt = torch.load(Path(tmp) / "tacit_writer_step_00001.pt", map_location="cpu", weights_only=True)
                 self.assertEqual(ckpt["step"], 1)
+                self.assertFalse(ckpt["step_sizes_folded"])
+                self.assertIn("relative_clip_history", ckpt)
                 exp_avgs = [v["exp_avg"] for v in ckpt["optimizer_state_dict"]["state"].values()]
                 self.assertEqual(len(exp_avgs), 8)
                 self.assertTrue(all(torch.isfinite(t).all() for t in exp_avgs))
                 self.assertTrue(all(t.abs().max() > 0 for t in exp_avgs))
+
+    @unittest.skipUnless(HAS_TRANSFORMERS, "transformers not installed in this environment")
+    def test_block_checkpointing_matches_uncheckpointed_gradients(self) -> None:
+        from transformers import Qwen3Config, Qwen3ForCausalLM
+        from tacit.compiler import TacitCompiler
+        from tacit.config import CompilerConfig, HostConfig
+        from tacit.host import FrozenHost
+        from tacit.writer import TacitWriter
+
+        torch.manual_seed(7)
+        hcfg = HostConfig("toy", "qwen3", 2, 16, 32, prepend_bos=False, dtype="float32")
+        ccfg = CompilerConfig(
+            rank=4,
+            inner_steps=4,
+            block_size=6,
+            block_stride=5,
+            logit_window_size=4,
+            step_size_init=5.0e-4,
+            step_size_cap=0.12,
+            token_weight_hidden=8,
+        )
+        model = Qwen3ForCausalLM(
+            Qwen3Config(
+                vocab_size=48,
+                hidden_size=16,
+                intermediate_size=32,
+                num_hidden_layers=2,
+                num_attention_heads=2,
+                num_key_value_heads=1,
+                head_dim=8,
+                max_position_embeddings=64,
+                attn_implementation="eager",
+                use_cache=False,
+            )
+        )
+        blocks = [[3, 5, 7, 9, 11, 13], [13, 15, 17, 19, 21, 23]]
+        grads_by_mode = {}
+        outputs_by_mode = {}
+        for ckpt in (False, True):
+            host = FrozenHost(model, None, hcfg)
+            writer = TacitWriter(hcfg, ccfg, seed=19)
+            compiler = TacitCompiler(host, writer)
+            try:
+                adapter = compiler.compile_for_meta_training(
+                    blocks,
+                    truncated_full_steps=2,
+                    checkpoint_blocks=ckpt,
+                    b_step_grad_cap=1.0,
+                )
+                loss = adapter.content_b.square().sum()
+                loss.backward()
+                outputs_by_mode[ckpt] = adapter.content_b.detach().clone()
+                grads_by_mode[ckpt] = {
+                    name: p.grad.detach().clone()
+                    for name, p in writer.named_parameters()
+                    if p.grad is not None
+                }
+            finally:
+                host.close()
+        torch.testing.assert_close(outputs_by_mode[True], outputs_by_mode[False], rtol=1e-5, atol=1e-6)
+        self.assertEqual(set(grads_by_mode[True]), set(grads_by_mode[False]))
+        for name in grads_by_mode[False]:
+            torch.testing.assert_close(grads_by_mode[True][name], grads_by_mode[False][name], rtol=1e-5, atol=1e-5)
 
 
 if __name__ == "__main__":

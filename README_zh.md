@@ -225,7 +225,7 @@ python scripts/train.py \
   --output-dir outputs/gemma2_2b_r128
 ```
 
-`train.py` 是参考实现，在线抽取问题并生成教师目标。论文多源池、呈现顺序及预先生成的教师缓存另有口径，详见[数据说明](data/README.md)。Qwen3-8B 须按 `--tokenizer Qwen/Qwen3-8B --no-prepend-bos` 重新运行 `build_packed_data.py`，使用独立输出文件和对应的 `--phase2-data`，并切换为 `configs/qwen3_8b_r256.yaml` 或 `configs/qwen3_8b_r128.yaml`。
+`train.py` 是参考实现，在线抽取问题并生成教师目标；默认开启逐块激活重算与三层梯度稳定化（逐步 `B` 钩子、200 步 10 倍按层相对裁剪、五组裁剪，可通过 `--no-stabilization` / `--no-block-checkpointing` 关闭）。论文多源池、呈现顺序及预先生成的教师缓存另有口径，详见[数据说明](data/README.md)。Qwen3-8B 须按 `--tokenizer Qwen/Qwen3-8B --no-prepend-bos` 重新运行 `build_packed_data.py`，使用独立输出文件和对应的 `--phase2-data`，并切换为 `configs/qwen3_8b_r256.yaml` 或 `configs/qwen3_8b_r128.yaml`。
 
 </details>
 

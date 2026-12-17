@@ -19,6 +19,7 @@ from tacit.compiler import TacitCompiler
 from tacit.config import TacitConfig, load_config
 from tacit.host import AdapterState, FrozenHost
 from tacit.prompts import render_query
+from tacit.stabilization import PerLayerRelativeGradClipper, clip_writer_gradient_groups
 from tacit.writer import TacitWriter
 
 
@@ -149,6 +150,16 @@ def main() -> None:
     parser.add_argument("--max-steps", type=int, default=None, help="Override total outer steps.")
     parser.add_argument("--grad-accum-docs", type=int, default=None, help="Docs per optimizer step.")
     parser.add_argument("--save-every", type=int, default=500)
+    parser.add_argument(
+        "--no-stabilization",
+        action="store_true",
+        help="Disable B1-B4 hooks, per-layer relative clipping, and 5-group clipping; use plain global clipping.",
+    )
+    parser.add_argument(
+        "--no-block-checkpointing",
+        action="store_true",
+        help="Disable per-block activation checkpointing during meta-training.",
+    )
     parser.add_argument("--device", type=str, default="cuda" if torch.cuda.is_available() else "cpu")
     args = parser.parse_args()
 
@@ -199,6 +210,17 @@ def main() -> None:
     )
 
     batch_docs = args.grad_accum_docs or cfg.training.outer_batch_size
+    use_stabilization = not args.no_stabilization
+    use_block_ckpt = cfg.training.block_gradient_checkpointing and not args.no_block_checkpointing
+    b_grad_cap = cfg.training.grad_clip_b_steps if use_stabilization else None
+    rel_clipper = (
+        PerLayerRelativeGradClipper(
+            multiplier=cfg.training.relative_grad_clip_multiplier,
+            window=cfg.training.relative_grad_clip_window,
+        )
+        if use_stabilization and cfg.training.relative_grad_clip_multiplier is not None
+        else None
+    )
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
     try:
@@ -231,6 +253,8 @@ def main() -> None:
                 adapter = compiler.compile_for_meta_training(
                     blocks,
                     truncated_full_steps=cfg.training.truncated_full_steps,
+                    checkpoint_blocks=use_block_ckpt,
+                    b_step_grad_cap=b_grad_cap,
                 )
 
                 q_item = rng.choice(rec["questions"])
@@ -247,7 +271,8 @@ def main() -> None:
                     max_new_tokens=cfg.training.max_teacher_tokens,
                 )
                 loss_qa = kl_on_sequence(host, adapter, closed_prompt, ans_ids, teacher_lp)
-                total_loss = loss_qa
+                qa_weight = cfg.training.multi_role_loss_weight if rec.get("role") == "multi" else 1.0
+                total_loss = qa_weight * loss_qa
 
                 if prot_records and cfg.training.protection_weight > 0.0:
                     prot_rec = prot_records[rng.randrange(len(prot_records))]
@@ -265,7 +290,12 @@ def main() -> None:
                 (total_loss / float(batch_docs)).backward()
                 qa_loss_sum += float(loss_qa.detach())
 
-            torch.nn.utils.clip_grad_norm_(writer.parameters(), max_norm=1.0)
+            if rel_clipper is not None:
+                rel_clipper.apply(writer)
+            if use_stabilization and cfg.training.use_group_grad_clip:
+                clip_writer_gradient_groups(writer, total_max_norm=cfg.training.grad_clip_norm)
+            else:
+                torch.nn.utils.clip_grad_norm_(writer.parameters(), max_norm=cfg.training.grad_clip_norm)
             optimizer.step()
 
             if step == 1 or step % 10 == 0 or step == total_steps:
@@ -279,14 +309,15 @@ def main() -> None:
 
             if step % args.save_every == 0 or step == total_steps:
                 ckpt_path = args.output_dir / f"tacit_writer_step_{step:05d}.pt"
-                torch.save(
-                    {
-                        "step": step,
-                        "writer_state_dict": writer.state_dict(),
-                        "optimizer_state_dict": optimizer.state_dict(),
-                    },
-                    ckpt_path,
-                )
+                payload = {
+                    "step": step,
+                    "writer_state_dict": writer.state_dict(),
+                    "step_sizes_folded": writer.step_sizes_folded,
+                    "optimizer_state_dict": optimizer.state_dict(),
+                }
+                if rel_clipper is not None:
+                    payload["relative_clip_history"] = rel_clipper.state_dict()
+                torch.save(payload, ckpt_path)
     finally:
         host.close()
 

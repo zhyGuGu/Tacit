@@ -2,14 +2,28 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, fields
 import json
+import math
 from pathlib import Path
 import torch
 from torch import nn
 import torch.nn.functional as F
 
 from tacit.config import CompilerConfig, HostConfig
+
+_COMPILER_TRAINING_ONLY_KEYS = frozenset({"whitening_init_logit", "step_size_init", "step_size_cap"})
+_COMPILER_ALL_KEYS = frozenset(f.name for f in fields(CompilerConfig))
+_COMPILER_INFERENCE_KEYS = _COMPILER_ALL_KEYS - _COMPILER_TRAINING_ONLY_KEYS
+
+
+def _compiler_inference_config(cfg_dict: object) -> dict | None:
+    if not isinstance(cfg_dict, dict):
+        return None
+    keys = set(cfg_dict.keys())
+    if not keys.issubset(_COMPILER_ALL_KEYS) or not _COMPILER_INFERENCE_KEYS.issubset(keys):
+        return None
+    return {k: cfg_dict[k] for k in _COMPILER_INFERENCE_KEYS}
 
 
 class TacitWriter(nn.Module):
@@ -39,9 +53,22 @@ class TacitWriter(nn.Module):
         self.register_buffer("fixed_key_a0", a0)
         self.keys_a = nn.Parameter(a0.unsqueeze(0).repeat(steps, 1, 1, 1).clone())
         self.init_content_b0 = nn.Parameter(torch.zeros((layers, d_model, rank), dtype=torch.float32))
+
+        raw_step_init = float(comp_cfg.step_size_init)
+        if comp_cfg.step_size_cap is not None:
+            cap = float(comp_cfg.step_size_cap)
+            if not math.isfinite(cap) or cap <= 0.0:
+                raise ValueError(f"step_size_cap must be positive and finite, got {cap}")
+            if abs(raw_step_init) >= cap:
+                raise ValueError(
+                    f"|step_size_init| ({abs(raw_step_init)}) must be strictly less than step_size_cap ({cap})"
+                )
+            raw_step_init = cap * math.atanh(raw_step_init / cap)
+
         self.step_sizes = nn.Parameter(
-            torch.full((layers, steps), comp_cfg.step_size_init, dtype=torch.float32)
+            torch.full((layers, steps), raw_step_init, dtype=torch.float32)
         )
+        self._step_sizes_folded = False
         self.whitening_phi = nn.Parameter(
             torch.full((layers, steps), comp_cfg.whitening_init_logit, dtype=torch.float32)
         )
@@ -65,6 +92,16 @@ class TacitWriter(nn.Module):
     @property
     def read_key(self) -> torch.Tensor:
         return self.keys_a[-1]
+
+    @property
+    def step_sizes_folded(self) -> bool:
+        return self._step_sizes_folded
+
+    def effective_step_sizes(self) -> torch.Tensor:
+        cap = self.comp_cfg.step_size_cap
+        if cap is None or self._step_sizes_folded:
+            return self.step_sizes
+        return float(cap) * torch.tanh(self.step_sizes / float(cap))
 
     def predict_token_weights(self, target_hidden: torch.Tensor) -> torch.Tensor:
         logits = self.token_weight_mlp(target_hidden.float()).squeeze(-1)
@@ -98,8 +135,11 @@ class TacitWriter(nn.Module):
 
         out_dir = Path(save_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
+        effective_eta = self.effective_step_sizes().detach()
         tensors = {
-            name: tensor.detach().to(device="cpu", dtype=dtype).contiguous()
+            name: (effective_eta if name == "step_sizes" else tensor.detach())
+            .to(device="cpu", dtype=dtype)
+            .contiguous()
             for name, tensor in self.state_dict().items()
         }
         weight_path = out_dir / "model.safetensors"
@@ -148,6 +188,7 @@ class TacitWriter(nn.Module):
         if not path.is_file():
             raise FileNotFoundError(f"Writer checkpoint not found: {path}")
 
+        loaded_folded = False
         if path.suffix.lower() == ".safetensors":
             from safetensors.torch import load_file
 
@@ -155,14 +196,21 @@ class TacitWriter(nn.Module):
             meta = json.loads(config_file.read_text(encoding="utf-8"))
             if not isinstance(meta, dict) or meta.get("format") != "tacit_writer_v1":
                 raise ValueError("Unsupported checkpoint configuration format")
-            if meta.get("host") != asdict(self.host_cfg) or meta.get("compiler") != asdict(self.comp_cfg):
+            meta_comp = _compiler_inference_config(meta.get("compiler"))
+            expected_comp = _compiler_inference_config(asdict(self.comp_cfg))
+            if meta.get("host") != asdict(self.host_cfg) or meta_comp is None or meta_comp != expected_comp:
                 raise ValueError("Checkpoint configuration differs from the writer configuration")
             state = load_file(str(path), device="cpu")
             if any(str(t.dtype).removeprefix("torch.") != meta.get("dtype") for t in state.values()):
                 raise ValueError("Checkpoint dtype differs from tacit_config.json")
+            loaded_folded = True
         elif path.suffix.lower() in {".pt", ".pth"}:
             ckpt = torch.load(path, map_location="cpu", weights_only=True)
-            state = ckpt["writer_state_dict"] if isinstance(ckpt, dict) and "writer_state_dict" in ckpt else ckpt
+            if isinstance(ckpt, dict) and "writer_state_dict" in ckpt:
+                state = ckpt["writer_state_dict"]
+                loaded_folded = bool(ckpt.get("step_sizes_folded", False))
+            else:
+                state = ckpt
         else:
             raise ValueError(f"Unsupported writer checkpoint extension: {path.suffix}")
 
@@ -176,6 +224,7 @@ class TacitWriter(nn.Module):
                 raise ValueError(f"Non-finite tensor in checkpoint: {name}")
         self.to(device=device, dtype=torch.float32)
         self.load_state_dict(state, strict=True)
+        self._step_sizes_folded = loaded_folded
 
     @classmethod
     def from_pretrained(

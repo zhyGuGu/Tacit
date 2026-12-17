@@ -172,8 +172,9 @@ def eval_single_document(
         protection_probes_per_doc = (panel_cfg or {}).get("protection_probes_per_doc", 32)
     per_question = (panel_cfg or {}).get("protection_unit") == "question"
 
-    score_answer = qa_word_f1 if panel == "in_domain_val" else max_over_ground_truths
-    format_query = render_val_query if panel == "in_domain_val" else render_query
+    qa_protocol_panels = {"in_domain_val", "in_domain_test", "cross_domain"}
+    score_answer = qa_word_f1 if panel in qa_protocol_panels else max_over_ground_truths
+    format_query = render_val_query if panel in qa_protocol_panels else render_query
     effective_mode = prompt_mode or "qa_compiled"
     budget_map = source_max_new_tokens or {}
     by_doc = {r["doc"]: r for r in records}
@@ -412,11 +413,11 @@ def eval_multi_document(
             for rec in grp:
                 q_scores = []
                 for q in rec["questions"]:
-                    prompt = render_query(compiler.host.cfg.family, q["q"], mode="qa_compiled")
+                    prompt = render_val_query(compiler.host.cfg.family, q["q"], mode="qa_compiled")
                     pred_c = compiler.host.generate_greedy(
                         prompt, max_new_tokens=max_new_tokens, adapter=correct_adapter
                     )
-                    q_scores.append(max_over_ground_truths(pred_c, q["a"]))
+                    q_scores.append(qa_word_f1(pred_c, q["a"]))
                 grp_doc_c.append(float(np.mean(q_scores)) if q_scores else 0.0)
                 total_qs_eval += len(rec["questions"])
             total_docs_eval += len(grp)
@@ -425,11 +426,11 @@ def eval_multi_document(
             if g_probes:
                 p_scores = []
                 for p_item in g_probes:
-                    p_prompt = render_query(compiler.host.cfg.family, p_item["q"], mode="protection")
+                    p_prompt = render_val_query(compiler.host.cfg.family, p_item["q"], mode="protection")
                     pred_p = compiler.host.generate_greedy(
                         p_prompt, max_new_tokens=max_new_tokens, adapter=correct_adapter
                     )
-                    p_scores.append(max_over_ground_truths(pred_p, p_item["a"]))
+                    p_scores.append(qa_word_f1(pred_p, p_item["a"]))
                 group_prot_means.append(float(np.mean(p_scores)))
                 total_prot_queries += len(p_scores)
 
@@ -444,11 +445,11 @@ def eval_multi_document(
             for slot_idx, rec in enumerate(grp):
                 q_scores_m = []
                 for q in rec["questions"]:
-                    prompt = render_query(compiler.host.cfg.family, q["q"], mode="qa_compiled")
+                    prompt = render_val_query(compiler.host.cfg.family, q["q"], mode="qa_compiled")
                     pred_m = compiler.host.generate_greedy(
                         prompt, max_new_tokens=max_new_tokens, adapter=donor_adapter
                     )
-                    q_scores_m.append(max_over_ground_truths(pred_m, q["a"]))
+                    q_scores_m.append(qa_word_f1(pred_m, q["a"]))
                 c_val = grp_doc_c[slot_idx]
                 m_val = float(np.mean(q_scores_m)) if q_scores_m else 0.0
                 doc_correct_means.append(c_val)
@@ -529,7 +530,7 @@ def eval_counterfactual(
     control_misses = 0
 
     for row in pairs:
-        prompt = render_query(compiler.host.cfg.family, row["question"], mode="qa_compiled")
+        prompt = render_val_query(compiler.host.cfg.family, row["question"], mode="qa_compiled")
         old_a = [row["original_answer"]]
         new_a = [row["edited_answer"]]
 
@@ -545,9 +546,9 @@ def eval_counterfactual(
         p_irrel = compiler.host.generate_greedy(prompt, max_new_tokens=max_new_tokens, adapter=ad_irrel)
         del ad_irrel
 
-        f1_o = max_over_ground_truths(p_orig, old_a)
-        f1_e_new = max_over_ground_truths(p_edit, new_a)
-        f1_i_old = max_over_ground_truths(p_irrel, old_a)
+        f1_o = qa_word_f1(p_orig, old_a)
+        f1_e_new = qa_word_f1(p_edit, new_a)
+        f1_i_old = qa_word_f1(p_irrel, old_a)
 
         orig_f1s.append(f1_o)
         edit_f1s.append(f1_e_new)

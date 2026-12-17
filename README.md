@@ -225,7 +225,7 @@ python scripts/train.py \
   --output-dir outputs/gemma2_2b_r128
 ```
 
-`train.py` is a reference implementation with online question sampling and teacher generation. See [data notes](data/README.md) for differences in corpora, ordering and cached supervision. For Qwen3-8B, rerun `build_packed_data.py` with `--tokenizer Qwen/Qwen3-8B --no-prepend-bos`, write to a separate file and pass that file to `--phase2-data`. Use `configs/qwen3_8b_r256.yaml` or `configs/qwen3_8b_r128.yaml` for Qwen3-8B.
+`train.py` is a reference implementation with online question sampling and teacher generation; per-block activation checkpointing and gradient stabilization (per-step `B` hooks, 200-step 10x per-layer relative clipping, and five-group clipping) are enabled by default (`--no-stabilization` / `--no-block-checkpointing` to disable). See [data notes](data/README.md) for differences in corpora, ordering and cached supervision. For Qwen3-8B, rerun `build_packed_data.py` with `--tokenizer Qwen/Qwen3-8B --no-prepend-bos`, write to a separate file and pass that file to `--phase2-data`. Use `configs/qwen3_8b_r256.yaml` or `configs/qwen3_8b_r128.yaml` for Qwen3-8B.
 
 </details>
 

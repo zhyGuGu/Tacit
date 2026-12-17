@@ -114,6 +114,24 @@ class TestProtocol(unittest.TestCase):
         self.assertEqual(opt_in["protection_queries"], 128)
 
     @unittest.skipIf(ev is None, "Evaluation requires torch and transformers")
+    def test_panel_scoring_rules_match_protocol(self):
+        class _HyphenHost(Host):
+            def generate_greedy(self, *args, **kwargs):
+                return "New-York"
+
+        data = [
+            {"doc": "0", "source": "s", "groups": ["g0"], "body": "b0",
+             "questions": [{"id": "0.0", "q": "Where? ", "a": ["New York"]}]},
+            {"doc": "1", "source": "s", "groups": ["g1"], "body": "b1",
+             "questions": [{"id": "1.0", "q": "Where? ", "a": ["Other"]}]},
+        ]
+        for panel in ("in_domain_val", "in_domain_test", "cross_domain"):
+            res = ev.eval_single_document(_HyphenHost(), data, {"0": "1", "1": "0"}, panel=panel)
+            self.assertEqual(res["macro"]["correct_f1"], 50.0)
+        lb = ev.eval_single_document(_HyphenHost(), data, {"0": "1", "1": "0"}, panel="longbench")
+        self.assertEqual(lb["macro"]["correct_f1"], 0.0)
+
+    @unittest.skipIf(ev is None, "Evaluation requires torch and transformers")
     def test_multi_probes_count_documents(self):
         data = [row(i) for i in range(8)]
         probes = [{"q": str(i), "a": ["yes"]} for i in range(32)]

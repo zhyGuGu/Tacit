@@ -24,6 +24,7 @@ compiler:
   whitening_trace_eps: 1.0e-6
   whitening_init_logit: -7.295
   step_size_init: 5.0e-5
+  step_size_cap: null
   token_weight_hidden: 128
   token_weight_softplus_beta: 3.0
   multidoc_rms_alpha: 0.80
@@ -37,18 +38,25 @@ training:
   warmup_steps: 100
   plateau_through: 5500
   tail_min_lr_fraction: 0.1
-  lr_main: 8.0e-6
-  lr_eta: 4.0e-5
+  lr_main: 6.0e-6
+  lr_eta: 6.0e-6
   lr_phi: 1.5e-2
   phase2_lr_main: 6.0e-6
-  phase2_lr_eta: 3.0e-5
-  phase2_lr_phi: 1.0e-2
+  phase2_lr_eta: 6.0e-6
+  phase2_lr_phi: 1.5e-2
   weight_decay: 0.01
   protection_weight: 0.03
+  multi_role_loss_weight: 1.0
   truncated_full_steps: 2
   max_teacher_tokens: 256
   pack_min_blocks: 4
   pack_max_blocks: 8
+  grad_clip_norm: 1.0
+  grad_clip_b_steps: 1.0
+  relative_grad_clip_multiplier: 10.0
+  relative_grad_clip_window: 200
+  use_group_grad_clip: true
+  block_gradient_checkpointing: true
   phase1_role_weights:
     fact: 0.75
     multi: 0.25
