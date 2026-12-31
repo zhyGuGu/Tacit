@@ -37,6 +37,10 @@
 
 **Tacit** compiles arbitrary-length documents into **fixed-rank, fixed-memory LoRA weights** using **forward-only iterative passes**—eliminating test-time backpropagation, KV-cache retention, and growing chunk adapters.
 
+<p align="center">
+  <img src="assets/tacit.gif" width="100%" alt="Tacit compiles a ferry timetable into LoRA weights in four forward passes, then answers two questions without the document.">
+</p>
+
 <table>
   <tr>
     <td width="25%" valign="top">

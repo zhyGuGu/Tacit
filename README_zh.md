@@ -37,6 +37,10 @@
 
 **Tacit** 是一种**无需部署期反向传播**的纯前向迭代文档编译器，可将任意长度文档流式编译进**固定秩、固定显存**的 LoRA 权重中；编译完成后即可丢弃原始文档与 KV Cache，直接从权重回答问题。
 
+<p align="center">
+  <img src="assets/tacit.gif" width="100%" alt="Tacit 用四遍前向计算把渡轮时刻表写入 LoRA 权重，移除原文后连续回答码头和发船时间两个问题。">
+</p>
+
 <table>
   <tr>
     <td width="25%" valign="top">
