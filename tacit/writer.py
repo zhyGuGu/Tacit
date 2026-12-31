@@ -172,9 +172,9 @@ class TacitWriter(nn.Module):
 
             repo = source.removeprefix("hf://")
             if filename != "model.safetensors" or not repo:
-                raise ValueError("Use hf://owner/repository with model.safetensors and tacit_config.json")
+                raise ValueError("Use hf://owner/repository with model.safetensors and config.json (or tacit_config.json)")
             path = Path(snapshot_download(
-                repo_id=repo, revision=revision, allow_patterns=[filename, "tacit_config.json"],
+                repo_id=repo, revision=revision, allow_patterns=[filename, "config.json", "tacit_config.json"],
             )) / filename
         else:
             if revision is not None:
@@ -192,7 +192,11 @@ class TacitWriter(nn.Module):
         if path.suffix.lower() == ".safetensors":
             from safetensors.torch import load_file
 
-            config_file = path.with_name("tacit_config.json")
+            # Prefer the Hub's standard config, including for cached snapshots.
+            # Only missing files permit fallback. Never mask an invalid config.
+            config_file = path.with_name("config.json")
+            if not config_file.exists():
+                config_file = path.with_name("tacit_config.json")
             meta = json.loads(config_file.read_text(encoding="utf-8"))
             if not isinstance(meta, dict) or meta.get("format") != "tacit_writer_v1":
                 raise ValueError("Unsupported checkpoint configuration format")
@@ -202,7 +206,7 @@ class TacitWriter(nn.Module):
                 raise ValueError("Checkpoint configuration differs from the writer configuration")
             state = load_file(str(path), device="cpu")
             if any(str(t.dtype).removeprefix("torch.") != meta.get("dtype") for t in state.values()):
-                raise ValueError("Checkpoint dtype differs from tacit_config.json")
+                raise ValueError(f"Checkpoint dtype differs from {config_file.name}")
             loaded_folded = True
         elif path.suffix.lower() in {".pt", ".pth"}:
             ckpt = torch.load(path, map_location="cpu", weights_only=True)

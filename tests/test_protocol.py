@@ -326,8 +326,22 @@ class TestProtocol(unittest.TestCase):
             writer.save_pretrained(tmp)
             writer.load_checkpoint("hf://example/toy", revision="v1")
             hub.assert_called_once_with(repo_id="example/toy", revision="v1",
-                                        allow_patterns=["model.safetensors", "tacit_config.json"])
+                                        allow_patterns=["model.safetensors", "config.json", "tacit_config.json"])
             sidecar = Path(tmp) / "tacit_config.json"
+            canonical = Path(tmp) / "config.json"
+            original = sidecar.read_text()
+            canonical.write_text(original)
+            sidecar.write_text("{}")
+            writer.load_checkpoint("hf://example/toy")
+            writer.load_checkpoint(tmp)
+            sidecar.unlink()
+            writer.load_checkpoint("hf://example/toy")
+            sidecar.write_text(original)
+            canonical.write_text("{}")
+            with self.assertRaisesRegex(ValueError, "format"):
+                writer.load_checkpoint("hf://example/toy")
+            canonical.unlink()
+            writer.load_checkpoint(tmp)
             meta = json.loads(sidecar.read_text())
             for k, v in (("format", "unknown"), ("dtype", "float32"), ("host", {})):
                 sidecar.write_text(json.dumps({**meta, k: v}))

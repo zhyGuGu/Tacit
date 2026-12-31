@@ -108,7 +108,7 @@ pip install -e ".[nvml]"
 
 ### 纯前向文档编译与问答推理
 
-示例假设您已获得基座模型访问权限，可通过 `hf://owner/repository` 直接从 Hugging Face 加载对应的 `TacitWriter` 权重（可传入 `revision` 锁定版本），也可直接传入包含 `model.safetensors` 与 `tacit_config.json` 的本地目录。缺失的本地路径会直接报错。
+示例假设您已获得基座模型访问权限，可通过 `hf://owner/repository` 直接从 Hugging Face 加载对应的 `TacitWriter` 权重（可传入 `revision` 锁定版本），也可直接传入包含 `model.safetensors` 与 `config.json` 的本地目录。缺少 `config.json` 时，加载器会读取旧版 `tacit_config.json`。缺失的本地路径会直接报错。
 
 ```python
 import torch

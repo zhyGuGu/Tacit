@@ -108,7 +108,7 @@ pip install -e ".[nvml]"
 
 ### Forward-Only Document Compilation & QA
 
-Obtain access to the base model and load the matching released `TacitWriter` checkpoint directly from Hugging Face via `hf://owner/repository` (optionally pinning `revision`), or pass a local directory containing `model.safetensors` and `tacit_config.json`. Missing local paths fail locally.
+Obtain access to the base model and load the matching released `TacitWriter` checkpoint directly from Hugging Face via `hf://owner/repository` (optionally pinning `revision`), or pass a local directory containing `model.safetensors` and `config.json`. The loader also accepts legacy checkpoints with only `tacit_config.json` for metadata. Missing local paths fail locally.
 
 ```python
 import torch
